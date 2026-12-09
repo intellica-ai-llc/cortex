@@ -1,0 +1,25 @@
+# Copy to cortex.toml and edit. Generate values with:
+#   cortex-cli gen-token            (agent / admin token: give the token to the agent)
+#   echo -n TOKEN | cortex-cli hash-token   (put the hash below, never the token)
+#   cortex-cli approver-keygen      (approver keeps the secret; the public key goes below)
+bind = "127.0.0.1:8787"
+admin_token_sha256 = "<sha256 of admin token>"
+max_approval_ttl_secs = 900
+
+[policy]
+currency = "TTD"
+auto_limit_minor = 100000        # orders above this need a human approval (minor units)
+vendors = ["acme"]
+agents = ["purchasing-bot"]
+approvers = ["bob"]
+
+[policy.requesters]
+ann = 1000000                    # highest order total this user may request
+
+[[agent_keys]]
+agent = "purchasing-bot"
+requester = "ann"
+sha256 = "<sha256 of the agent's API key>"
+
+[approver_keys]
+bob = "<bob's ed25519 public key, hex>"

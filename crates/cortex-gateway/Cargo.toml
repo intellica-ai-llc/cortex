@@ -18,3 +18,9 @@ chrono = { workspace = true }
 axum = { workspace = true }
 rand = { workspace = true }
 thiserror = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+
+[dev-dependencies]
+tower = { version = "0.4", features = ["util"] }
+ed25519-dalek = { workspace = true }

@@ -1,100 +1,92 @@
-#![allow(unused)]
+mod config;
 
 use clap::{Parser, Subcommand};
+use cortex_gateway::po_api::{self, AppState, NoBackend};
+use cortex_security::approval::{Approval, Context};
+use ed25519_dalek::SigningKey;
+use sha2::{Digest, Sha256};
+use std::io::Read;
 use std::sync::Arc;
-use tower_http::services::ServeDir;
 
 #[derive(Parser)]
-#[command(name = "cortex")]
-struct Cli { #[command(subcommand)] command: Commands }
+#[command(name = "cortex", about = "Cortex: governed AI agent access to ERP")]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
 
 #[derive(Subcommand)]
 enum Commands {
-    Serve { #[arg(short, long, default_value = "8787")] port: u16 },
-    Backup { #[arg(long)] source: String, #[arg(long)] output: Option<String> },
-    Deploy { license: Option<String>, offline: bool },
-    Connect { system: String, host: String, port: Option<u16> },
-    Audit { agent_id: Option<String>, since: Option<String> },
-    Configure { key: String, value: String },
+    /// Run the server
+    Serve {
+        #[arg(short, long, default_value = "cortex.toml")]
+        config: String,
+    },
+    /// Print a random token (give it to an agent or admin; keep only its hash)
+    GenToken,
+    /// Read a token from stdin and print its SHA-256 for the config file
+    HashToken,
+    /// Print a new approver key pair (keep the secret; put the public key in the config)
+    ApproverKeygen,
+    /// Sign an approval (secret key in env CORTEX_APPROVER_SECRET)
+    Approve {
+        #[arg(long)]
+        approver: String,
+        /// action_hash returned by the propose call
+        #[arg(long)]
+        action_hash: String,
+        #[arg(long, default_value_t = 600)]
+        ttl: u64,
+    },
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
-    let cli = Cli::parse();
-
-    match cli.command {
-        Commands::Serve { port } => {
-            let runtime = cortex_core::CortexRuntime::initialize(None).await?;
-            let provenance = Arc::new(cortex_provenance::ProvenanceEngine::new([0u8; 32]));
-            let firewall = Arc::new(cortex_security::semantic_firewall::SemanticFirewall::new());
-            let mut gateway = cortex_gateway::SemanticGateway::new();
-
-            let mut conn_registry = cortex_integration::connector::ConnectorRegistry::new();
-            let pg = cortex_integration::connectors::postgres::PostgresConnector::new().await;
-            conn_registry.register(Box::new(pg));
-            let sf = cortex_integration::connectors::snowflake::SnowflakeConnector::new();
-            conn_registry.register(Box::new(sf));
-            let jira = cortex_integration::connectors::jira::JiraConnector::new();
-            conn_registry.register(Box::new(jira));
-            let gh = cortex_integration::connectors::github::GitHubConnector::new();
-            conn_registry.register(Box::new(gh));
-            gateway.connector_registry = Arc::new(conn_registry);
-
-            {
-                let mut reg = gateway.registry.write().await;
-                for connector_name in gateway.connector_registry.names() {
-                    if let Some(conn) = gateway.connector_registry.get(connector_name) {
-                        for ct in conn.tools() {
-                            let emb = gateway.router.embed(&ct.description);
-                            reg.register(cortex_gateway::tool_registry::Tool {
-                                id: format!("{}_{}", connector_name, ct.name),
-                                name: format!("{}_{}", connector_name, ct.name),
-                                description: ct.description.clone(),
-                                description_embedding: emb,
-                                input_schema: ct.input_schema,
-                                output_schema: ct.output_schema,
-                                connector_id: Some(connector_name.to_string()),
-                                plan_required: cortex_gateway::tool_registry::PlanTier::Free,
-                                rate_limit_rpm: 60, is_active: true,
-                                tool_hash: blake3::hash(ct.description.as_bytes()).to_hex().to_string(),
-                                created_at: chrono::Utc::now(),
-                            });
-                        }
-                    }
-                }
-            }
-
-            gateway.registry.write().await.register(cortex_gateway::tool_registry::Tool {
-                id: "demo".into(), name: "demo_tool".into(), description: "show me work order and asset".into(),
-                description_embedding: gateway.router.embed("show me work order and asset"),
-                input_schema: serde_json::json!({}), output_schema: None, connector_id: None,
-                plan_required: cortex_gateway::tool_registry::PlanTier::Free, rate_limit_rpm: 60, is_active: true,
-                tool_hash: "demo_hash".into(), created_at: chrono::Utc::now(),
-            });
-
-            let mcp = cortex_gateway::mcp_server::router(Arc::new(gateway), provenance, firewall);
-            let app = mcp.fallback_service(ServeDir::new("demo"));
-            let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", port)).await?;
-            tracing::info!("Cortex MCP gateway + dashboard listening on port {}", port);
-            axum::serve(listener, app).await?;
+    match Cli::parse().command {
+        Commands::Serve { config } => {
+            let parts = config::Config::load(&config).and_then(|c| {
+                let bind = c.bind.clone();
+                c.into_parts().map(|p| (bind, p))
+            })?;
+            let (bind, p) = parts;
+            let state = AppState::new(p.policy, p.verifier, p.agents, p.admin, Arc::new(NoBackend));
+            let listener = tokio::net::TcpListener::bind(&bind).await?;
+            tracing::warn!("no ERP backend is configured yet: approved orders will not execute");
+            tracing::info!("Cortex listening on {bind}");
+            axum::serve(listener, po_api::router(state)).await?;
         }
-        Commands::Backup { source, output } => {
-            println!("Backup from: {}", source);
-            if let Some(o) = output { println!("Output: {}", o); }
+        Commands::GenToken => println!("{}", hex::encode(rand::random::<[u8; 32]>())),
+        Commands::HashToken => {
+            let mut s = String::new();
+            std::io::stdin().read_to_string(&mut s)?;
+            println!("{}", hex::encode(Sha256::digest(s.trim().as_bytes())));
         }
-        Commands::Deploy { license, offline } => {
-            println!("Deploying Cortex (offline: {})", offline);
-            if let Some(l) = license { println!("License: {}", l); }
+        Commands::ApproverKeygen => {
+            let k = SigningKey::generate(&mut rand::rngs::OsRng);
+            println!("secret: {}", hex::encode(k.to_bytes()));
+            println!("public: {}", hex::encode(k.verifying_key().to_bytes()));
         }
-        Commands::Connect { system, host, port } => {
-            println!("Connecting to {} at {}:{}", system, host, port.unwrap_or(443));
-        }
-        Commands::Audit { agent_id, since } => {
-            println!("Audit query: agent={:?}, since={:?}", agent_id, since);
-        }
-        Commands::Configure { key, value } => {
-            println!("Config: {} = {}", key, value);
+        Commands::Approve { approver, action_hash: h, ttl } => {
+            let secret: [u8; 32] = hex::decode(std::env::var("CORTEX_APPROVER_SECRET")?.trim())?
+                .try_into()
+                .map_err(|_| "secret must be 64 hex characters")?;
+            let hash: [u8; 32] = hex::decode(h.trim())?.try_into().map_err(|_| "action hash must be 64 hex characters")?;
+            let t = now();
+            let ctx = Context { action_hash: hash, approver, nonce: rand::random(), issued_at: t, expires_at: t + ttl };
+            let a = Approval::sign(ctx, &SigningKey::from_bytes(&secret));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "approver": a.ctx.approver, "nonce": hex::encode(a.ctx.nonce),
+                    "issued_at": a.ctx.issued_at, "expires_at": a.ctx.expires_at,
+                    "signature": hex::encode(a.signature),
+                })
+            );
         }
     }
     Ok(())

@@ -14,7 +14,7 @@ Self-hosted, single organisation, purchase orders in Odoo 19, installable from t
 - [x] 1  Cleanup, spec, CI
 - [x] 2a Plan, arc42, policy engine (not wired in)
 - [x] 2b Approver-signed, expiring, single-use approvals bound to a parameter hash (R3)
-- [ ] 2c Wire identity, policy and approval into the server; external keys; admin auth; remove the old direct-execute path (R1, R4, R13)
+- [x] 2c Server wired: identity, policy, approval; admin auth; old direct-execute path removed (R1, R4, R13)
 - [ ] 3a MCP 2026-07-28 tool endpoint (R5)
 - [ ] 3b OAuth/OIDC identity for agent and user (R5, R12)
 - [ ] 4a Odoo connector with test instance; Cortex computes totals (R10, R13)
@@ -32,3 +32,4 @@ Show the demo to outside people after 5b. Do not call it production ready before
 ## Log
 - Zip 2a: approval binding is widely recommended, so it is not a differentiator on its own. Added R12 to R14.
 - Zip 2b: agent approval flaws are now a research topic (approval laundering, what-you-see-is-what-you-sign). Approver-held keys added so the server cannot forge approvals; policy re-checked when an approval is used, to prevent drift.
+- Zip 2c: purchase orders run only through propose then execute. Open items: unauthenticated callers currently get a body-validation error before a 401 (6b); approvals and proposals live in memory, so a restart forgets them (5a); agent keys bind one fixed requester until OAuth (3b); a backend failure spends the proposal and approval until recovery exists (4b).

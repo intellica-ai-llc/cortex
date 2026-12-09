@@ -2,7 +2,7 @@ pub mod embedding_router;
 pub mod tool_registry;
 pub mod intent_parser;
 pub mod execution_planner;
-pub mod mcp_server;
+pub mod po_api;
 pub mod executor;
 
 use std::sync::Arc;

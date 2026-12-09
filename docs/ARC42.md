@@ -27,6 +27,8 @@ One request path, deny by default, decisions made by deterministic code and neve
 Other modules in these crates are legacy until the plan uses or removes them.
 
 ## 6. Runtime
+Endpoints (2c): `POST /v1/purchase-orders/propose`, `POST /v1/purchase-orders/execute`, `/admin/kill`, `/admin/revive`, `/health`. Propose returns a decision and an `action_hash`; execute needs the proposal id and, above the auto limit, an approver signature over that hash.
+
 authenticate → validate → compute total → policy → (approval) → log intent → execute → log outcome.
 Deny, expiry or a logging failure stops before execution. A timeout after execution is reconciled with Odoo before any retry.
 
