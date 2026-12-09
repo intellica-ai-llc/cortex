@@ -20,6 +20,7 @@
 //!   - MCP Sandbox           — STDIO isolation via microVM
 //!   - SERF Envelope         — Structured Error Recovery Framework
 
+pub mod po_policy;
 pub mod semantic_firewall;
 pub mod tool_rbac;
 pub mod crypto_hitl;

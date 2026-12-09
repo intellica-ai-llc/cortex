@@ -1,4 +1,4 @@
-# Cortex specification v2 (checkpoint 1)
+# Cortex specification v2 (checkpoint 2a)
 
 ## Goal
 An agent can propose an ERP write. Nothing reaches the ERP unless policy allows it and any required human approval is given. Every decision leaves verifiable evidence.
@@ -9,7 +9,7 @@ Create and confirm a purchase order in Odoo Community 19, through the JSON-2 API
 ## Required path
 identify caller → validate input → policy → approval → record intent → execute → record outcome
 
-## Requirements (each needs an automated test; none is met yet)
+## Requirements (each needs an automated test; none is met end to end; R1 and R2 have policy-level tests only)
 | ID | Requirement | Zip |
 |----|-------------|-----|
 | R1 | Deny by default; a denied call never reaches a connector | 2 |
@@ -23,6 +23,9 @@ identify caller → validate input → policy → approval → record intent →
 | R9 | Signed, hash-chained log; an offline verifier detects edits, removals and reordering | 5 |
 | R10 | The agent never holds ERP credentials | 4 |
 | R11 | Attack tests: injection, parameter swapping, replay, self-approval | 6 |
+| R12 | Effective authority is what both the agent and the requester may do | 3 |
+| R13 | Totals and vendor are derived by Cortex from the actual payload, never taken on the agent's word | 4 |
+| R14 | The approver sees server-derived facts, not only the agent's description | 6 |
 
 ## Out of scope for now
 Model routing, agent councils, memory, research swarms, other ERPs.
