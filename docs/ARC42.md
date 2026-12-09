@@ -43,6 +43,7 @@ Money in integer minor units. Fail closed. Secrets never in the repo or logs. Ev
 | 2 | Plain typed Rust policy | Small rule set; evaluate Cedar when users need to author rules |
 | 3 | Odoo 19 first | Self-hostable test ERP |
 | 4 | Authority = agent ∩ user | Agent cannot exceed the person it acts for |
+| 5 | Approver signs with a personal key; Cortex stores only public keys | A compromised server cannot forge approvals. Approver signing UI is zip 6a; until then approvals are signed by tooling |
 
 ## 10. Quality scenarios
 Changed parameters after approval: rejected. Same request twice: one order. Edited log entry: verifier fails.

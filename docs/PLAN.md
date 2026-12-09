@@ -13,7 +13,7 @@ Self-hosted, single organisation, purchase orders in Odoo 19, installable from t
 ## Zips
 - [x] 1  Cleanup, spec, CI
 - [x] 2a Plan, arc42, policy engine (not wired in)
-- [ ] 2b Signed, expiring, single-use approvals bound to a parameter hash (R3)
+- [x] 2b Approver-signed, expiring, single-use approvals bound to a parameter hash (R3)
 - [ ] 2c Wire identity, policy and approval into the server; external keys; admin auth; remove the old direct-execute path (R1, R4, R13)
 - [ ] 3a MCP 2026-07-28 tool endpoint (R5)
 - [ ] 3b OAuth/OIDC identity for agent and user (R5, R12)
@@ -31,3 +31,4 @@ Show the demo to outside people after 5b. Do not call it production ready before
 
 ## Log
 - Zip 2a: approval binding is widely recommended, so it is not a differentiator on its own. Added R12 to R14.
+- Zip 2b: agent approval flaws are now a research topic (approval laundering, what-you-see-is-what-you-sign). Approver-held keys added so the server cannot forge approvals; policy re-checked when an approval is used, to prevent drift.

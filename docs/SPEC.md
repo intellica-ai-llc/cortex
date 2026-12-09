@@ -1,4 +1,4 @@
-# Cortex specification v2 (checkpoint 2a)
+# Cortex specification v2 (checkpoint 2b)
 
 ## Goal
 An agent can propose an ERP write. Nothing reaches the ERP unless policy allows it and any required human approval is given. Every decision leaves verifiable evidence.
@@ -14,7 +14,7 @@ identify caller → validate input → policy → approval → record intent →
 |----|-------------|-----|
 | R1 | Deny by default; a denied call never reaches a connector | 2 |
 | R2 | Policy covers role, amount, vendor and requester ≠ approver | 2 |
-| R3 | Approval is signed, expires, is single-use and bound to a hash of the exact parameters | 2 |
+| R3 | Approval is signed by the approver's own key, expires, is single-use and bound to a hash of the exact parameters; policy is re-checked when used (library done in 2b, not yet wired in) | 2 |
 | R4 | Keys are loaded from outside the code; admin endpoints need authentication | 2 |
 | R5 | MCP 2026-07-28 stateless requests and its OAuth authorization | 3 |
 | R6 | A retry never creates a second order. JSON-2 commits each call separately, so confirm must be recoverable after a partial failure | 4 |
